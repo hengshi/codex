@@ -1,0 +1,80 @@
+name: hengshi-codex-build
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: build-${{ matrix.arch }}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: amd64
+            runner: ubuntu-24.04
+            target: x86_64-unknown-linux-gnu
+            bwrap_sha256: 512b7d47b27de10e13e86525a03d43c1a85422021b013bb15dc6384ae51f6425
+          - arch: arm64
+            runner: ubuntu-24.04-arm
+            target: aarch64-unknown-linux-gnu
+            bwrap_sha256: 0d784834f1674ff02aee25b42f2cbcfd27c5305863806cd6475d0eac8e33c378
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+
+      - name: Configure rusty_v8 prebuilt artifacts
+        uses: ./.github/actions/setup-rusty-v8
+        with:
+          target: ${{ matrix.target }}
+
+      - name: Stage rusty_v8 source without submodules
+        run: python3 .github/scripts/prebuilt_v8_source.py
+
+      - name: Build Codex in bookworm container
+        env:
+          STABLE_GIT_COMMIT: ${{ github.sha }}
+          CODEX_BWRAP_SHA256: ${{ matrix.bwrap_sha256 }}
+        run: |
+          set -euo pipefail
+          docker run --rm \
+            -v "$GITHUB_WORKSPACE:$GITHUB_WORKSPACE" \
+            -v "$RUNNER_TEMP:$RUNNER_TEMP" \
+            -w "$GITHUB_WORKSPACE/codex-rs" \
+            -e RUST_MIN_STACK=33554432 \
+            -e RUSTY_V8_ARCHIVE \
+            -e RUSTY_V8_SRC_BINDING_PATH \
+            -e STABLE_GIT_COMMIT \
+            -e CODEX_BWRAP_SHA256 \
+            rust:1.99.1-bookworm bash -c '
+              set -euo pipefail
+              export PATH=/usr/local/cargo/bin:$PATH
+              export CARGO_NET_GIT_FETCH_WITH_CLI=true
+              export CARGO_BUILD_JOBS=2
+              export CARGO_PROFILE_RELEASE_LTO=false
+              export CARGO_PROFILE_RELEASE_DEBUG=false
+              apt-get update
+              apt-get install -y --no-install-recommends pkg-config libcap-dev libssl-dev
+              cargo build --release -p codex-cli --bin codex
+            '
+
+      - name: Stage artifact
+        run: |
+          set -euo pipefail
+          mkdir -p dist
+          sudo install -m 0755 codex-rs/target/release/codex "dist/codex-${{ matrix.target }}"
+          sudo chown -R "$(id -u):$(id -g)" dist
+          strip --strip-debug --strip-unneeded "dist/codex-${{ matrix.target }}"
+          "./dist/codex-${{ matrix.target }}" --version
+          (cd dist && sha256sum "codex-${{ matrix.target }}" > "codex-${{ matrix.target }}.sha256")
+          ls -lh dist
+          cat "dist/codex-${{ matrix.target }}.sha256"
+
+      - uses: actions/upload-artifact@bbbca2ddaa5d8feaa63e36b76fdaad77386f024f # v7.0.0
+        with:
+          name: codex-${{ matrix.arch }}
+          path: dist/
+          if-no-files-found: error
