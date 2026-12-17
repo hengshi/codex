@@ -2,6 +2,9 @@ name: hengshi-codex-build
 
 on:
   workflow_dispatch:
+  push:
+    branches:
+      - fix/60228-compaction-tool-choice
 
 permissions:
   contents: read
