@@ -417,6 +417,7 @@ pub struct ResponsesApiRequest {
     pub input: Vec<ResponseItem>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub tools: Option<ResponsesApiTools>,
+    #[serde(skip_serializing_if = "String::is_empty")]
     pub tool_choice: String,
     pub parallel_tool_calls: bool,
     pub reasoning: Option<Reasoning>,
@@ -446,7 +447,7 @@ impl<'a> From<&'a ResponsesApiRequest> for ResponseCreateWsRequest<'a> {
             input: &request.input,
             tool_results: Vec::new(),
             tools: request.tools.as_ref().map(ResponsesApiTools::as_raw_value),
-            tool_choice: &request.tool_choice,
+            tool_choice: request.tool_choice.as_str(),
             parallel_tool_calls: request.parallel_tool_calls,
             reasoning: request.reasoning.as_ref(),
             store: request.store,
@@ -481,6 +482,7 @@ pub struct ResponseCreateWsRequest<'a> {
     pub tool_results: Vec<(usize, usize, Arc<ToolResultBody>)>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub tools: Option<&'a RawValue>,
+    #[serde(skip_serializing_if = "is_empty_str")]
     pub tool_choice: &'a str,
     pub parallel_tool_calls: bool,
     pub reasoning: Option<&'a Reasoning>,
@@ -502,6 +504,10 @@ pub struct ResponseCreateWsRequest<'a> {
     pub access_programs: Option<AccessPrograms>,
     #[serde(skip_serializing_if = "codex_protocol::RequestCountry::is_omitted")]
     pub request_country: &'a codex_protocol::RequestCountry,
+}
+
+fn is_empty_str(value: &&str) -> bool {
+    value.is_empty()
 }
 
 pub fn response_create_client_metadata(

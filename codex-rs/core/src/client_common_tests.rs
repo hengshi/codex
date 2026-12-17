@@ -110,6 +110,39 @@ fn request_copies_project_image_details_for_receiving_model(
 }
 
 #[test]
+fn omits_empty_tool_choice_from_responses_request() {
+    let mut req = ResponsesApiRequest {
+        request_country: Default::default(),
+        model: "gpt-5.4".to_string(),
+        input: vec![],
+        tools: Some(empty_tools().into()),
+        tool_choice: String::new(),
+        parallel_tool_calls: true,
+        reasoning: None,
+        store: false,
+        stream: true,
+        stream_options: None,
+        include: vec![],
+        prompt_cache_key: None,
+        prompt_cache_options: None,
+        service_tier: None,
+        text: None,
+        client_metadata: None,
+        access_programs: None,
+    };
+
+    let v = serde_json::to_value(&req).expect("json");
+    assert_eq!(v.get("tool_choice"), None);
+
+    req.tool_choice = "auto".to_string();
+    let v = serde_json::to_value(&req).expect("json");
+    assert_eq!(
+        v.get("tool_choice").and_then(|value| value.as_str()),
+        Some("auto")
+    );
+}
+
+#[test]
 fn serializes_text_verbosity_when_set() {
     let input: Vec<ResponseItem> = vec![];
     let req = ResponsesApiRequest {

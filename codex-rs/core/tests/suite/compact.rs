@@ -447,6 +447,13 @@ fn assert_pre_sampling_switch_compaction_requests(
     assert_eq!(compact["model"].as_str(), Some(previous_model));
     assert_eq!(follow_up["model"].as_str(), Some(next_model));
 
+    assert_eq!(first["tool_choice"], "auto");
+    assert_eq!(
+        compact.get("tool_choice"),
+        None,
+        "local compaction has no tools and must omit tool_choice"
+    );
+    assert_eq!(follow_up["tool_choice"], "auto");
     let compact_body = compact.to_string();
     assert!(
         body_contains_text(&compact_body, SUMMARIZATION_PROMPT),

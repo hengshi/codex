@@ -1374,6 +1374,7 @@ impl ModelClient {
         } else {
             Some(create_tools_raw_json_for_responses_api(&prompt.tools)?.into())
         };
+        let has_tools = !prompt.tools.is_empty() || replay_tool.is_some();
         if !prompt.base_instructions.text.is_empty() {
             let mut instructions = ContextualUserFragment::into(BaseInstructionsFragment(
                 prompt.base_instructions.text.clone(),
@@ -1464,7 +1465,11 @@ impl ModelClient {
             model: model_info.slug.clone(),
             input,
             tools,
-            tool_choice: "auto".to_string(),
+            tool_choice: if has_tools {
+                "auto".to_string()
+            } else {
+                String::new()
+            },
             parallel_tool_calls: prompt.parallel_tool_calls && !model_info.use_responses_lite,
             reasoning: Some(reasoning),
             store: false,
